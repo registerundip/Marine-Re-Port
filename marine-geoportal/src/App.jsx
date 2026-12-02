@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { MapContainer, TileLayer, CircleMarker, Popup, ZoomControl, useMap, GeoJSON } from 'react-leaflet';
 import { 
   Filter, Database, X, Check, Menu, Plus, LogOut, User, 
-  Globe, Moon, Sun, Mail, MessageCircle, Trash2, Search, Layers, Send, Map as MapIcon, CheckSquare, Upload, RefreshCw, MapPin, Shapes, RotateCcw, ChevronDown
+  Globe, Moon, Sun, Mail, MessageCircle, Trash2, Search, Layers, Send, Map as MapIcon, CheckSquare, Upload, RefreshCw, MapPin, Shapes, RotateCcw, ChevronDown, Calendar
 } from 'lucide-react'; 
 import { Instagram } from 'lucide-brands';
 
@@ -28,6 +28,14 @@ const formatImageUrl = (url) => {
     }
   }
   return trimmed || 'https://images.unsplash.com/photo-1518837695005-2083093ee35b?w=400&q=80';
+};
+
+// Helper normalisasi kategori (mendukung data lama berupa string maupun data baru berupa array)
+const getStationCategories = (station) => {
+  if (Array.isArray(station.categories) && station.categories.length > 0) return station.categories;
+  if (Array.isArray(station.category) && station.category.length > 0) return station.category;
+  if (typeof station.category === 'string' && station.category.trim() !== '') return [station.category.trim()];
+  return [];
 };
 
 function MapResizer({ isSidebarOpen }) {
@@ -80,17 +88,21 @@ const dict = {
     selectAll: "Pilih Semua", clearAll: "Kosongkan",
     fullMeta: "Lihat Metadata Penuh",
     modalAddTitle: "Input Data Peta Baru", saveBtn: "Simpan & Tampilkan Peta",
-    nameLabel: "Nama Data / Proyek Peta", lat: "Latitude (Titik Tengah)", lng: "Longitude (Titik Tengah)",
-    category: "Kategori", owner: "Pengelola Data", desc: "Deskripsi Peta", photo: "Link Foto/Lampiran Peta (URL GDrive)",
-    geoJsonLabel: "Format GeoJSON (Opsional - Untuk Area/Poligon)",
+    nameLabel: "Nama Data / Proyek Peta", yearLabel: "Tahun Data",
+    spatialInputMode: "Bentuk Data Spasial (Pilih Salah Satu)",
+    modePointLabel: "Titik Koordinat (Lat / Lng)", modePolygonLabel: "Area / Poligon (GeoJSON)",
+    lat: "Latitude", lng: "Longitude",
+    category: "Kategori (Bisa Pilih Lebih dari 1)", owner: "Pengelola Data", desc: "Deskripsi Peta", photo: "Link Foto/Lampiran Peta (URL GDrive)",
+    geoJsonLabel: "Format GeoJSON (Poligon / MultiPolygon / FeatureCollection)",
     availableData: "Jenis Data Tersedia", reqDataTypes: "Pilih Jenis Data yang Diminta",
     loginSuccess: "Login Berhasil! Mode Administrator Diaktifkan.", loginFail: "Akses Ditolak: Username atau Password salah!",
     saveSuccess: "Berhasil! Data peta tersimpan ke database server.", deleteBtn: "Hapus Data Peta",
     deleteConfirm: "Apakah Anda yakin ingin menghapus data peta ini?", deleteSuccess: "Data peta berhasil dihapus dari database.",
-    searchPlaceholder: "Cari nama data...",
+    searchPlaceholder: "Cari nama / tahun data...",
     basemapTitle: "Mode Peta", satellitelayer: "Satelit", osmlayer: "OSM",
     requestDataBtn: "Minta Akses Data Ini", requestModalTitle: "Form Permintaan Akses Data Geospasial",
     reqName: "Nama Lengkap", reqInst: "Instansi / Universitas / Organisasi", reqEmail: "Email Resmi",
+    reqYear: "Tahun Data yang Diminta",
     reqPurpose: "Tujuan Penggunaan Data", reqDataSelect: "Judul Data Peta yang Diminta",
     sendReqWhatsapp: "Kirim via WhatsApp", sendReqEmail: "Kirim via Email",
     uploadDataBtn: "Upload Data", uploadModalTitle: "Form Pengajuan Upload Data",
@@ -108,17 +120,21 @@ const dict = {
     selectAll: "Select All", clearAll: "Clear",
     fullMeta: "View Full Metadata",
     modalAddTitle: "Input New Map Data", saveBtn: "Save & Display Map",
-    nameLabel: "Map Data / Project Name", lat: "Latitude (Center Point)", lng: "Longitude (Center Point)",
-    category: "Category", owner: "Data Manager", desc: "Map Description", photo: "Photo/Attachment Link (GDrive URL)",
-    geoJsonLabel: "GeoJSON Format (Optional - For Area/Polygon)",
+    nameLabel: "Map Data / Project Name", yearLabel: "Data Year",
+    spatialInputMode: "Spatial Geometry Input (Choose One)",
+    modePointLabel: "Point Coordinates (Lat / Lng)", modePolygonLabel: "Area / Polygon (GeoJSON)",
+    lat: "Latitude", lng: "Longitude",
+    category: "Category (Multiple Selection Allowed)", owner: "Data Manager", desc: "Map Description", photo: "Photo/Attachment Link (GDrive URL)",
+    geoJsonLabel: "GeoJSON Format (Polygon / MultiPolygon / FeatureCollection)",
     availableData: "Available Data Types", reqDataTypes: "Requested Data Types",
     loginSuccess: "Login Successful! Administrator Mode Activated.", loginFail: "Access Denied: Incorrect Username or Password!",
     saveSuccess: "Success! Map data safely stored to server database.", deleteBtn: "Delete Map Data",
     deleteConfirm: "Are you sure you want to delete this map data?", deleteSuccess: "Map data deleted from database.",
-    searchPlaceholder: "Search data name...",
+    searchPlaceholder: "Search name / year...",
     basemapTitle: "Map Mode", satellitelayer: "Satellite", osmlayer: "OSM",
     requestDataBtn: "Request Access to Data", requestModalTitle: "Geospatial Data Access Request Form",
     reqName: "Full Name", reqInst: "Institution / University / Organization", reqEmail: "Official Email",
+    reqYear: "Requested Data Year",
     reqPurpose: "Purpose of Data Request", reqDataSelect: "Requested Map Dataset Title",
     sendReqWhatsapp: "Send via WhatsApp", sendReqEmail: "Send via Email",
     uploadDataBtn: "Upload Data", uploadModalTitle: "Data Upload Request Form",
@@ -164,20 +180,24 @@ export default function App() {
   const [isLoginModalOpen, setIsLoginModalOpen] = useState(false);
   const [loginForm, setLoginForm] = useState({ username: '', password: '' });
 
+  // FORM TAMBAH DATA (ADMIN): Mode spasial opsional 'point' atau 'geojson' + multiple categories + year
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
+  const [spatialInputType, setSpatialInputType] = useState('point'); // 'point' | 'geojson'
   const [formData, setFormData] = useState({
-    name: '', lat: '', lng: '', category: 'Ocean Current', owner: '', description: '', method: 'Sensor Lapangan', status: 'Aktif', imageUrl: '', availableDataTypes: [], geoJson: ''
+    name: '', year: String(new Date().getFullYear()), lat: '', lng: '', categories: ['Ocean Current'], owner: '', description: '', method: 'Sensor Lapangan', status: 'Aktif', imageUrl: '', availableDataTypes: [], geoJson: ''
   });
 
+  // FORM PERMINTAAN DATA (USER): Dilengkapi Tahun Data
   const [isRequestModalOpen, setIsRequestModalOpen] = useState(false);
   const [requestMapData, setRequestMapData] = useState(null);
   const [requestForm, setRequestForm] = useState({
-    name: '', inst: '', email: '', purpose: '', selectedData: '', requestedTypes: []
+    name: '', inst: '', email: '', year: '', purpose: '', selectedData: '', requestedTypes: []
   });
 
+  // FORM UPLOAD DATA (USER): Dilengkapi Tahun Data + Multiple Categories
   const [isUploadModalOpen, setIsUploadModalOpen] = useState(false);
   const [uploadForm, setUploadForm] = useState({
-    name: '', inst: '', email: '', title: '', category: 'Ocean Current', types: [], link: '', description: ''
+    name: '', inst: '', email: '', title: '', year: String(new Date().getFullYear()), categories: ['Ocean Current'], types: [], link: '', description: ''
   });
 
   const fetchStationsFromServer = async () => {
@@ -244,17 +264,24 @@ export default function App() {
     
     if (!hasGeoJson && !hasPoint) return false;
 
+    // 1. Pencarian Nama atau Tahun
     const q = searchQuery.toLowerCase().trim();
-    const matchSearch = q === '' || (d.name && d.name.toLowerCase().includes(q));
+    const matchSearch = q === '' || 
+      (d.name && d.name.toLowerCase().includes(q)) || 
+      (d.year && String(d.year).toLowerCase().includes(q));
     if (!matchSearch) return false;
 
-    const matchCat = activeFilters.includes(d.category);
+    // 2. Filter Multiple Category (jika memilih salah 1 kategori milik data tersebut, tetap muncul)
+    const itemCats = getStationCategories(d);
+    const matchCat = itemCats.some(cat => activeFilters.includes(cat));
     if (!matchCat) return false;
 
+    // 3. Filter Tipe Spasial (GeoJSON vs Point)
     const itemGeomType = hasGeoJson ? 'geojson' : 'point';
     const matchGeom = activeGeometryTypes.includes(itemGeomType);
     if (!matchGeom) return false;
 
+    // 4. Filter Data Tersedia
     const itemTypes = Array.isArray(d.availableDataTypes) ? d.availableDataTypes : [];
     const matchDataType = itemTypes.length === 0 
       ? activeDataTypes.length === dataTypes.length 
@@ -276,6 +303,26 @@ export default function App() {
     });
   };
 
+  const handleAdminCategoryToggle = (cat) => {
+    setFormData(prev => {
+      const exists = prev.categories.includes(cat);
+      return {
+        ...prev,
+        categories: exists ? prev.categories.filter(c => c !== cat) : [...prev.categories, cat]
+      };
+    });
+  };
+
+  const handleUploadCategoryToggle = (cat) => {
+    setUploadForm(prev => {
+      const exists = prev.categories.includes(cat);
+      return {
+        ...prev,
+        categories: exists ? prev.categories.filter(c => c !== cat) : [...prev.categories, cat]
+      };
+    });
+  };
+
   const handleLogin = (e) => {
     e.preventDefault();
     if (loginForm.username === 'admin' && loginForm.password === 'dbase') {
@@ -287,13 +334,60 @@ export default function App() {
 
   const handleAddStation = async (e) => {
     e.preventDefault();
+
+    if (formData.categories.length === 0) {
+      alert('Pilih minimal satu kategori pemetaan!');
+      return;
+    }
+
+    let finalLat = null;
+    let finalLng = null;
+    let finalGeoJson = '';
+
+    if (spatialInputType === 'point') {
+      if (formData.lat === '' || formData.lng === '' || isNaN(parseFloat(formData.lat)) || isNaN(parseFloat(formData.lng))) {
+        alert('Latitude dan Longitude wajib diisi untuk mode Titik (Point)!');
+        return;
+      }
+      finalLat = parseFloat(formData.lat);
+      finalLng = parseFloat(formData.lng);
+    } else {
+      if (!formData.geoJson || formData.geoJson.trim() === '') {
+        alert('Kode GeoJSON wajib diisi untuk mode Poligon / Area!');
+        return;
+      }
+      try {
+        const parsed = JSON.parse(formData.geoJson);
+        finalGeoJson = formData.geoJson.trim();
+        // Hitung titik tengah (centroid) otomatis untuk info koordinat di metadata
+        const bounds = L.geoJSON(parsed).getBounds();
+        if (bounds.isValid()) {
+          const center = bounds.getCenter();
+          finalLat = Number(center.lat.toFixed(6));
+          finalLng = Number(center.lng.toFixed(6));
+        }
+      } catch (err) {
+        alert('Format GeoJSON tidak valid! Pastikan struktur JSON benar.');
+        return;
+      }
+    }
+
     const processedImageUrl = formatImageUrl(formData.imageUrl);
     const newStation = { 
       id: Date.now(), 
-      ...formData, 
-      lat: parseFloat(formData.lat), 
-      lng: parseFloat(formData.lng), 
-      imageUrl: processedImageUrl 
+      name: formData.name,
+      year: formData.year,
+      lat: finalLat, 
+      lng: finalLng, 
+      category: formData.categories[0], // fallback kompatibilitas
+      categories: formData.categories,
+      owner: formData.owner,
+      description: formData.description,
+      method: formData.method,
+      status: formData.status,
+      imageUrl: processedImageUrl,
+      availableDataTypes: formData.availableDataTypes,
+      geoJson: finalGeoJson
     };
 
     try {
@@ -309,7 +403,8 @@ export default function App() {
       await fetchStationsFromServer();
       alert(t.saveSuccess);
       setIsAddModalOpen(false);
-      setFormData({ name: '', lat: '', lng: '', category: 'Ocean Current', owner: '', description: '', method: 'Sensor Lapangan', status: 'Aktif', imageUrl: '', availableDataTypes: [], geoJson: '' });
+      setSpatialInputType('point');
+      setFormData({ name: '', year: String(new Date().getFullYear()), lat: '', lng: '', categories: ['Ocean Current'], owner: '', description: '', method: 'Sensor Lapangan', status: 'Aktif', imageUrl: '', availableDataTypes: [], geoJson: '' });
       setActiveTab('stations');
     } catch (err) { 
       alert(`Gagal menyimpan ke server database!\nDetail: ${err.message}`);
@@ -337,7 +432,12 @@ export default function App() {
   };
 
   const openRequestModal = (mapObj) => {
-    setRequestForm(prev => ({ ...prev, selectedData: mapObj.name, requestedTypes: [] }));
+    setRequestForm(prev => ({ 
+      ...prev, 
+      selectedData: mapObj.name, 
+      year: mapObj.year ? String(mapObj.year) : '',
+      requestedTypes: [] 
+    }));
     setRequestMapData(mapObj);
     setIsRequestModalOpen(true);
     setModalData(null); 
@@ -345,27 +445,29 @@ export default function App() {
 
   const handleSendRequestWhatsApp = (e) => {
     e.preventDefault();
-    const text = encodeURIComponent(`Halo Admin Register Undip, saya ingin mengajukan permintaan akses data geospasial kelautan:\n\n*Nama:* ${requestForm.name}\n*Instansi:* ${requestForm.inst}\n*Email:* ${requestForm.email}\n*Data Peta:* ${requestForm.selectedData}\n*Jenis Data:* ${requestForm.requestedTypes.length > 0 ? requestForm.requestedTypes.join(', ') : '-'}\n*Tujuan Penggunaan:* ${requestForm.purpose}`);
+    const text = encodeURIComponent(`Halo Admin Register Undip, saya ingin mengajukan permintaan akses data geospasial kelautan:\n\n*Nama:* ${requestForm.name}\n*Instansi:* ${requestForm.inst}\n*Email:* ${requestForm.email}\n*Data Peta:* ${requestForm.selectedData}\n*Tahun Data:* ${requestForm.year || '-'}\n*Jenis Data:* ${requestForm.requestedTypes.length > 0 ? requestForm.requestedTypes.join(', ') : '-'}\n*Tujuan Penggunaan:* ${requestForm.purpose}`);
     const waUrl = `https://wa.me/6283865131284?text=${text}`;
     const newWindow = window.open(waUrl, '_blank', 'noopener,noreferrer');
     if (!newWindow || newWindow.closed || typeof newWindow.closed === 'undefined') window.location.href = waUrl;
     setIsRequestModalOpen(false);
   };
   const handleSendRequestEmail = () => {
-    window.location.href = `mailto:registerundip@gmail.com?subject=${encodeURIComponent(`[Permintaan Akses Data] - ${requestForm.selectedData}`)}&body=${encodeURIComponent(`Yth. Tim Register Undip,\n\nSaya bermaksud mengajukan permintaan akses data geospasial dengan rincian:\n\nNama: ${requestForm.name}\nInstansi:${requestForm.inst}\nEmail: ${requestForm.email}\nData Peta:${requestForm.selectedData}\nJenis Data: ${requestForm.requestedTypes.length > 0 ? requestForm.requestedTypes.join(', ') : '-'}\nTujuan Penggunaan: ${requestForm.purpose}\n\nTerima kasih.`)}`;
+    window.location.href = `mailto:registerundip@gmail.com?subject=${encodeURIComponent(`[Permintaan Akses Data] - ${requestForm.selectedData}`)}&body=${encodeURIComponent(`Yth. Tim Register Undip,\n\nSaya bermaksud mengajukan permintaan akses data geospasial dengan rincian:\n\nNama: ${requestForm.name}\nInstansi: ${requestForm.inst}\nEmail: ${requestForm.email}\nData Peta: ${requestForm.selectedData}\nTahun Data: ${requestForm.year || '-'}\nJenis Data: ${requestForm.requestedTypes.length > 0 ? requestForm.requestedTypes.join(', ') : '-'}\nTujuan Penggunaan: ${requestForm.purpose}\n\nTerima kasih.`)}`;
     setIsRequestModalOpen(false);
   };
 
   const handleSendUploadWhatsApp = (e) => {
     e.preventDefault();
-    const text = encodeURIComponent(`Halo Admin Register Undip, saya ingin mengajukan publikasi/upload data ke Register Geoportal:\n\n*Nama:* ${uploadForm.name}\n*Instansi:* ${uploadForm.inst}\n*Email:* ${uploadForm.email}\n*Judul Data:* ${uploadForm.title}\n*Kategori:* ${uploadForm.category}\n*Jenis Data:* ${uploadForm.types.length > 0 ? uploadForm.types.join(', ') : '-'}\n*Link File / GDrive:* ${uploadForm.link}\n*Deskripsi Singkat:* ${uploadForm.description}`);
+    const catList = uploadForm.categories.length > 0 ? uploadForm.categories.join(', ') : '-';
+    const text = encodeURIComponent(`Halo Admin Register Undip, saya ingin mengajukan publikasi/upload data ke Register Geoportal:\n\n*Nama:* ${uploadForm.name}\n*Instansi:* ${uploadForm.inst}\n*Email:* ${uploadForm.email}\n*Judul Data:* ${uploadForm.title}\n*Tahun Data:* ${uploadForm.year || '-'}\n*Kategori:* ${catList}\n*Jenis Data:* ${uploadForm.types.length > 0 ? uploadForm.types.join(', ') : '-'}\n*Link File / GDrive:* ${uploadForm.link}\n*Deskripsi Singkat:* ${uploadForm.description}`);
     const waUrl = `https://wa.me/6283865131284?text=${text}`;
     const newWindow = window.open(waUrl, '_blank', 'noopener,noreferrer');
     if (!newWindow || newWindow.closed || typeof newWindow.closed === 'undefined') window.location.href = waUrl;
     setIsUploadModalOpen(false);
   };
   const handleSendUploadEmail = () => {
-    window.location.href = `mailto:registerundip@gmail.com?subject=${encodeURIComponent(`[Pengajuan Upload Data] - ${uploadForm.title}`)}&body=${encodeURIComponent(`Yth. Tim Register Undip,\n\nSaya bermaksud mengajukan upload/publikasi data geospasial dengan rincian:\n\nNama: ${uploadForm.name}\nInstansi:${uploadForm.inst}\nEmail: ${uploadForm.email}\nJudul Data:${uploadForm.title}\nKategori: ${uploadForm.category}\nJenis Data:${uploadForm.types.length > 0 ? uploadForm.types.join(', ') : '-'}\nLink File / GDrive: ${uploadForm.link}\nDeskripsi Singkat:${uploadForm.description}\n\nMohon direview dan dipublikasikan. Terima kasih.`)}`;
+    const catList = uploadForm.categories.length > 0 ? uploadForm.categories.join(', ') : '-';
+    window.location.href = `mailto:registerundip@gmail.com?subject=${encodeURIComponent(`[Pengajuan Upload Data] - ${uploadForm.title}`)}&body=${encodeURIComponent(`Yth. Tim Register Undip,\n\nSaya bermaksud mengajukan upload/publikasi data geospasial dengan rincian:\n\nNama: ${uploadForm.name}\nInstansi: ${uploadForm.inst}\nEmail: ${uploadForm.email}\nJudul Data: ${uploadForm.title}\nTahun Data: ${uploadForm.year || '-'}\nKategori: ${catList}\nJenis Data: ${uploadForm.types.length > 0 ? uploadForm.types.join(', ') : '-'}\nLink File / GDrive: ${uploadForm.link}\nDeskripsi Singkat: ${uploadForm.description}\n\nMohon direview dan dipublikasikan. Terima kasih.`)}`;
     setIsUploadModalOpen(false);
   };
 
@@ -383,24 +485,43 @@ export default function App() {
     pillInactive: isDark ? 'text-slate-400 hover:text-slate-200' : 'text-slate-600 hover:text-slate-900',
   };
 
-  const renderPopupContent = (data) => (
-    <div className={`w-56 sm:w-64 ${isDark ? 'bg-slate-900 text-white' : 'bg-white'}`}>
-      <div className="mb-2 sm:mb-3 relative">
-        <img src={formatImageUrl(data.imageUrl)} alt={data.name} className="w-full h-28 sm:h-36 object-cover rounded-t-xl"
-          onError={(e) => { e.target.onerror = null; e.target.src = "https://images.unsplash.com/photo-1518837695005-2083093ee35b?w=400&q=80"; }} />
-        <span className="absolute top-2 left-2 px-2 py-0.5 bg-white/95 text-blue-700 text-[8px] sm:text-[9px] font-extrabold uppercase rounded-md shadow-sm max-w-[85%] truncate leading-tight">{data.category}</span>
+  const renderPopupContent = (data) => {
+    const itemCats = getStationCategories(data);
+    return (
+      <div className={`w-56 sm:w-64 ${isDark ? 'bg-slate-900 text-white' : 'bg-white'}`}>
+        <div className="mb-2 sm:mb-3 relative">
+          <img src={formatImageUrl(data.imageUrl)} alt={data.name} className="w-full h-28 sm:h-36 object-cover rounded-t-xl"
+            onError={(e) => { e.target.onerror = null; e.target.src = "https://images.unsplash.com/photo-1518837695005-2083093ee35b?w=400&q=80"; }} />
+          <div className="absolute top-2 left-2 right-2 flex flex-wrap gap-1">
+            {itemCats.slice(0, 2).map(cat => (
+              <span key={cat} className="px-2 py-0.5 bg-white/95 text-blue-700 text-[8px] sm:text-[9px] font-extrabold uppercase rounded-md shadow-sm truncate max-w-[140px] leading-tight">
+                {cat}
+              </span>
+            ))}
+            {itemCats.length > 2 && (
+              <span className="px-1.5 py-0.5 bg-blue-600 text-white text-[8px] font-extrabold rounded-md shadow-sm leading-tight">
+                +{itemCats.length - 2}
+              </span>
+            )}
+          </div>
+          {data.year && (
+            <span className="absolute bottom-2 right-2 px-2 py-0.5 bg-slate-900/85 text-white text-[9px] font-bold rounded-md backdrop-blur-xs">
+              {data.year}
+            </span>
+          )}
+        </div>
+        <div className="px-3 pb-3 flex flex-col gap-2">
+          <h4 className="font-bold text-xs sm:text-[14px] leading-snug">{data.name}</h4>
+          <button onClick={() => setModalData(data)} className="w-full bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold py-2 rounded-xl transition-colors shadow-md">{t.fullMeta}</button>
+          {isAdmin && (
+            <button onClick={() => handleDeleteStation(data)} className="w-full bg-red-500/10 hover:bg-red-600 text-red-600 hover:text-white border border-red-500/30 text-xs font-bold py-1.5 rounded-xl transition-colors flex items-center justify-center gap-1.5">
+              <Trash2 size={13} /> {t.deleteBtn}
+            </button>
+          )}
+        </div>
       </div>
-      <div className="px-3 pb-3 flex flex-col gap-2">
-        <h4 className="font-bold text-xs sm:text-[14px] leading-snug">{data.name}</h4>
-        <button onClick={() => setModalData(data)} className="w-full bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold py-2 rounded-xl transition-colors shadow-md">{t.fullMeta}</button>
-        {isAdmin && (
-          <button onClick={() => handleDeleteStation(data)} className="w-full bg-red-500/10 hover:bg-red-600 text-red-600 hover:text-white border border-red-500/30 text-xs font-bold py-1.5 rounded-xl transition-colors flex items-center justify-center gap-1.5">
-            <Trash2 size={13} /> {t.deleteBtn}
-          </button>
-        )}
-      </div>
-    </div>
-  );
+    );
+  };
 
   return (
     <div className={`flex flex-col h-[100dvh] w-screen overflow-hidden font-sans transition-colors duration-300 ${theme.bgApp} ${theme.textMain}`}>
@@ -548,7 +669,7 @@ export default function App() {
               )}
 
               <div className="p-4 sm:p-5 flex-1 overflow-y-auto space-y-3">
-                {/* 1. PENCARIAN NAMA */}
+                {/* 1. PENCARIAN NAMA / TAHUN */}
                 <div className="relative flex items-center mb-1">
                   <Search size={16} className="absolute left-3 text-slate-400 pointer-events-none" />
                   <input 
@@ -790,19 +911,19 @@ export default function App() {
                           center={[Number(data.lat), Number(data.lng)]}
                           radius={7}
                           pathOptions={{
-                            color: '#ffffff',      // warna garis tepi lingkaran (putih agar kontras di basemap Satelit & OSM)
-                            weight: 2,             // ketebalan garis tepi
-                            fillColor: '#0284c7',  // warna isi lingkaran (biru)
-                            fillOpacity: 0.95      // transparansi isi
+                            color: '#ffffff',
+                            weight: 2,
+                            fillColor: '#0284c7',
+                            fillOpacity: 0.95
                           }}
-                         >
+                        >
                           <Popup className={`rounded-2xl p-0 overflow-hidden ${isDark ? 'dark-popup' : ''}`}>
                             {renderPopupContent(data)}
                           </Popup>
-                      </CircleMarker>
+                        </CircleMarker>
                       )}
                     </React.Fragment>
-                  )
+                  );
                 })}
               </MapContainer>
             </div>
@@ -810,7 +931,7 @@ export default function App() {
         )}
       </div>
 
-      {/* MODAL PERMINTAAN DATA */}
+      {/* MODAL PERMINTAAN DATA (DENGAN TAHUN DATA) */}
       {isRequestModalOpen && (
         <div className="fixed inset-0 bg-slate-950/80 backdrop-blur-md z-[4000] flex items-center justify-center p-4">
           <div className={`${theme.bgCard} rounded-3xl w-full max-w-lg shadow-2xl p-6 border ${isDark ? 'border-slate-800' : 'border-white'} max-h-[95vh] overflow-y-auto`}>
@@ -825,7 +946,16 @@ export default function App() {
                 <div><label className="block font-bold mb-1 opacity-80">{t.reqInst}</label><input required type="text" value={requestForm.inst} onChange={(e) => setRequestForm({...requestForm, inst: e.target.value})} className={`w-full p-2.5 rounded-xl border focus:outline-none focus:border-blue-500 ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-slate-50 border-slate-200'}`} placeholder="Univ / Instansi" /></div>
                 <div><label className="block font-bold mb-1 opacity-80">{t.reqEmail}</label><input required type="email" value={requestForm.email} onChange={(e) => setRequestForm({...requestForm, email: e.target.value})} className={`w-full p-2.5 rounded-xl border focus:outline-none focus:border-blue-500 ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-slate-50 border-slate-200'}`} placeholder="email@domain.com" /></div>
               </div>
-              <div className="opacity-60 pointer-events-none"><label className="block font-bold mb-1">{t.reqDataSelect}</label><input readOnly type="text" value={requestForm.selectedData} className={`w-full p-2.5 rounded-xl border ${isDark ? 'bg-slate-900 border-slate-800' : 'bg-slate-100 border-slate-200'}`} /></div>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div className="sm:col-span-2 opacity-60 pointer-events-none">
+                  <label className="block font-bold mb-1">{t.reqDataSelect}</label>
+                  <input readOnly type="text" value={requestForm.selectedData} className={`w-full p-2.5 rounded-xl border ${isDark ? 'bg-slate-900 border-slate-800' : 'bg-slate-100 border-slate-200'}`} />
+                </div>
+                <div>
+                  <label className="block font-bold mb-1 opacity-80">{t.reqYear}</label>
+                  <input required type="text" value={requestForm.year} onChange={(e) => setRequestForm({...requestForm, year: e.target.value})} className={`w-full p-2.5 rounded-xl border focus:outline-none focus:border-blue-500 ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-slate-50 border-slate-200'}`} placeholder="Contoh: 2024" />
+                </div>
+              </div>
               <div>
                 <label className="block font-bold mb-2 opacity-80">{t.reqDataTypes}</label>
                 <div className="grid grid-cols-2 gap-2">
@@ -847,7 +977,7 @@ export default function App() {
         </div>
       )}
 
-      {/* MODAL PENGAJUAN UPLOAD DATA (USER) */}
+      {/* MODAL PENGAJUAN UPLOAD DATA (USER - DENGAN TAHUN DATA & MULTIPLE CATEGORY) */}
       {isUploadModalOpen && (
         <div className="fixed inset-0 bg-slate-950/80 backdrop-blur-md z-[4000] flex items-center justify-center p-4">
           <div className={`${theme.bgCard} rounded-3xl w-full max-w-lg shadow-2xl p-6 border ${isDark ? 'border-slate-800' : 'border-white'} max-h-[95vh] overflow-y-auto`}>
@@ -861,10 +991,33 @@ export default function App() {
                 <div><label className="block font-bold mb-1 opacity-80">{t.reqInst}</label><input required type="text" value={uploadForm.inst} onChange={(e) => setUploadForm({...uploadForm, inst: e.target.value})} className={`w-full p-2.5 rounded-xl border focus:outline-none focus:border-emerald-500 ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-slate-50 border-slate-200'}`} placeholder="Instansi / Univ" /></div>
                 <div><label className="block font-bold mb-1 opacity-80">{t.reqEmail}</label><input required type="email" value={uploadForm.email} onChange={(e) => setUploadForm({...uploadForm, email: e.target.value})} className={`w-full p-2.5 rounded-xl border focus:outline-none focus:border-emerald-500 ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-slate-50 border-slate-200'}`} placeholder="email@domain.com" /></div>
               </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div><label className="block font-bold mb-1 opacity-80">{t.uploadDataName}</label><input required type="text" value={uploadForm.title} onChange={(e) => setUploadForm({...uploadForm, title: e.target.value})} className={`w-full p-2.5 rounded-xl border focus:outline-none focus:border-emerald-500 ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-slate-50 border-slate-200'}`} placeholder="Judul Peta / Data" /></div>
-                <div><label className="block font-bold mb-1 opacity-80">{t.category}</label><select value={uploadForm.category} onChange={(e) => setUploadForm({...uploadForm, category: e.target.value})} className={`w-full p-2.5 rounded-xl border focus:outline-none focus:border-emerald-500 ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-slate-50 border-slate-200'}`}>{categories.map(cat => <option key={cat} value={cat}>{cat}</option>)}</select></div>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div className="sm:col-span-2">
+                  <label className="block font-bold mb-1 opacity-80">{t.uploadDataName}</label>
+                  <input required type="text" value={uploadForm.title} onChange={(e) => setUploadForm({...uploadForm, title: e.target.value})} className={`w-full p-2.5 rounded-xl border focus:outline-none focus:border-emerald-500 ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-slate-50 border-slate-200'}`} placeholder="Judul Peta / Data" />
+                </div>
+                <div>
+                  <label className="block font-bold mb-1 opacity-80">{t.yearLabel}</label>
+                  <input required type="text" value={uploadForm.year} onChange={(e) => setUploadForm({...uploadForm, year: e.target.value})} className={`w-full p-2.5 rounded-xl border focus:outline-none focus:border-emerald-500 ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-slate-50 border-slate-200'}`} placeholder="2026" />
+                </div>
               </div>
+
+              {/* MULTIPLE CATEGORY UNTUK UPLOAD USER */}
+              <div>
+                <label className="block font-bold mb-2 opacity-80">{t.category}</label>
+                <div className={`grid grid-cols-2 gap-1.5 max-h-32 overflow-y-auto p-2 rounded-xl border ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-slate-50 border-slate-200'}`}>
+                  {categories.map(cat => {
+                    const checked = uploadForm.categories.includes(cat);
+                    return (
+                      <label key={cat} className={`flex items-center gap-1.5 p-1.5 rounded-lg cursor-pointer text-[11px] font-medium transition ${checked ? (isDark ? 'bg-emerald-900/40 text-emerald-300' : 'bg-emerald-100/80 text-emerald-800') : 'opacity-80 hover:opacity-100'}`}>
+                        <input type="checkbox" checked={checked} onChange={() => handleUploadCategoryToggle(cat)} className="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 w-3.5 h-3.5 shrink-0" />
+                        <span className="leading-tight">{cat}</span>
+                      </label>
+                    );
+                  })}
+                </div>
+              </div>
+
               <div>
                 <label className="block font-bold mb-2 opacity-80">{t.availableData}</label>
                 <div className="grid grid-cols-2 gap-2">
@@ -901,28 +1054,83 @@ export default function App() {
         </div>
       )}
 
-      {/* MODAL TAMBAH DATA PETA (ADMIN) */}
+      {/* MODAL TAMBAH DATA PETA (ADMIN - OPSIONAL POINT / GEOJSON + MULTIPLE CATEGORY + TAHUN) */}
       {isAddModalOpen && (
         <div className="fixed inset-0 bg-slate-950/80 backdrop-blur-md z-[3000] flex items-center justify-center p-3 sm:p-4">
           <div className={`${theme.bgCard} rounded-3xl w-full max-w-lg shadow-2xl p-6 max-h-[90vh] overflow-y-auto border ${isDark ? 'border-slate-800' : 'border-white'}`}>
             <div className={`flex justify-between items-center mb-4 border-b pb-3 ${isDark ? 'border-slate-800' : 'border-slate-200'}`}><h2 className="font-bold text-lg flex items-center gap-2"><Plus size={22} className="text-cyan-500"/> {t.modalAddTitle}</h2><button onClick={() => setIsAddModalOpen(false)} className="p-1 rounded-full hover:bg-red-500 hover:text-white transition"><X size={18} /></button></div>
             <form onSubmit={handleAddStation} className="space-y-3.5">
-              <div><label className="block text-xs font-bold mb-1 opacity-70">{t.nameLabel}</label><input required type="text" name="name" value={formData.name} onChange={handleInputChange} className={`w-full p-2.5 rounded-xl text-sm border focus:outline-none focus:border-cyan-500 ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-slate-50 border-slate-200'}`} /></div>
-              
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div><label className="block text-xs font-bold mb-1 opacity-70">{t.lat}</label><input required type="number" step="any" name="lat" value={formData.lat} onChange={handleInputChange} className={`w-full p-2.5 rounded-xl text-sm border focus:outline-none focus:border-cyan-500 ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-slate-50 border-slate-200'}`} /></div>
-                <div><label className="block text-xs font-bold mb-1 opacity-70">{t.lng}</label><input required type="number" step="any" name="lng" value={formData.lng} onChange={handleInputChange} className={`w-full p-2.5 rounded-xl text-sm border focus:outline-none focus:border-cyan-500 ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-slate-50 border-slate-200'}`} /></div>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div className="sm:col-span-2">
+                  <label className="block text-xs font-bold mb-1 opacity-70">{t.nameLabel}</label>
+                  <input required type="text" name="name" value={formData.name} onChange={handleInputChange} className={`w-full p-2.5 rounded-xl text-sm border focus:outline-none focus:border-cyan-500 ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-slate-50 border-slate-200'}`} />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold mb-1 opacity-70">{t.yearLabel}</label>
+                  <input required type="text" name="year" value={formData.year} onChange={handleInputChange} placeholder="2026" className={`w-full p-2.5 rounded-xl text-sm border focus:outline-none focus:border-cyan-500 ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-slate-50 border-slate-200'}`} />
+                </div>
+              </div>
+
+              {/* PEMILIH MODE SPASIAL: POINT (LAT/LNG) ATAU POLYGON (GEOJSON) */}
+              <div>
+                <label className="block text-xs font-bold mb-1.5 opacity-70">{t.spatialInputMode}</label>
+                <div className={`grid grid-cols-2 gap-1.5 p-1 rounded-xl border ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-slate-100 border-slate-200'}`}>
+                  <button
+                    type="button"
+                    onClick={() => setSpatialInputType('point')}
+                    className={`flex items-center justify-center gap-1.5 py-2 px-2 rounded-lg text-xs font-bold transition ${spatialInputType === 'point' ? 'bg-blue-600 text-white shadow-sm' : theme.textMuted}`}
+                  >
+                    <MapPin size={14} /> {t.modePointLabel}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSpatialInputType('geojson')}
+                    className={`flex items-center justify-center gap-1.5 py-2 px-2 rounded-lg text-xs font-bold transition ${spatialInputType === 'geojson' ? 'bg-cyan-600 text-white shadow-sm' : theme.textMuted}`}
+                  >
+                    <Shapes size={14} /> {t.modePolygonLabel}
+                  </button>
+                </div>
+              </div>
+
+              {spatialInputType === 'point' ? (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-bold mb-1 opacity-70">{t.lat}</label>
+                    <input required type="number" step="any" name="lat" value={formData.lat} onChange={handleInputChange} placeholder="-6.9667" className={`w-full p-2.5 rounded-xl text-sm border focus:outline-none focus:border-cyan-500 ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-slate-50 border-slate-200'}`} />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold mb-1 opacity-70">{t.lng}</label>
+                    <input required type="number" step="any" name="lng" value={formData.lng} onChange={handleInputChange} placeholder="110.4167" className={`w-full p-2.5 rounded-xl text-sm border focus:outline-none focus:border-cyan-500 ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-slate-50 border-slate-200'}`} />
+                  </div>
+                </div>
+              ) : (
+                <div>
+                  <label className="block text-xs font-bold mb-1 text-cyan-500">{t.geoJsonLabel}</label>
+                  <textarea required name="geoJson" value={formData.geoJson} onChange={handleInputChange} className={`w-full p-2.5 rounded-xl text-xs border focus:outline-none focus:border-cyan-500 h-24 font-mono ${isDark ? 'bg-slate-900 border-slate-700' : 'bg-slate-100 border-slate-200'}`} placeholder='{"type": "FeatureCollection", "features": [...]}' />
+                </div>
+              )}
+
+              {/* MULTIPLE CATEGORY */}
+              <div>
+                <label className="block text-xs font-bold mb-1.5 opacity-70">{t.category}</label>
+                <div className={`grid grid-cols-2 gap-1.5 max-h-32 overflow-y-auto p-2 rounded-xl border ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-slate-50 border-slate-200'}`}>
+                  {categories.map(cat => {
+                    const checked = formData.categories.includes(cat);
+                    return (
+                      <label key={cat} className={`flex items-center gap-1.5 p-1.5 rounded-lg cursor-pointer text-[11px] font-medium transition ${checked ? (isDark ? 'bg-blue-900/40 text-blue-300' : 'bg-blue-100/80 text-blue-800') : 'opacity-80 hover:opacity-100'}`}>
+                        <input type="checkbox" checked={checked} onChange={() => handleAdminCategoryToggle(cat)} className="rounded border-slate-300 text-blue-600 focus:ring-blue-500 w-3.5 h-3.5 shrink-0" />
+                        <span className="leading-tight">{cat}</span>
+                      </label>
+                    );
+                  })}
+                </div>
               </div>
 
               <div>
-                <label className="block text-xs font-bold mb-1 text-cyan-500">{t.geoJsonLabel}</label>
-                <textarea name="geoJson" value={formData.geoJson} onChange={handleInputChange} className={`w-full p-2.5 rounded-xl text-xs border focus:outline-none focus:border-cyan-500 h-20 font-mono ${isDark ? 'bg-slate-900 border-slate-700' : 'bg-slate-100 border-slate-200'}`} placeholder='{"type": "FeatureCollection", ...}' />
+                <label className="block text-xs font-bold mb-1 opacity-70">{t.owner}</label>
+                <input required type="text" name="owner" value={formData.owner} onChange={handleInputChange} className={`w-full p-2.5 rounded-xl text-sm border focus:outline-none focus:border-cyan-500 ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-slate-50 border-slate-200'}`} />
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div><label className="block text-xs font-bold mb-1 opacity-70">{t.category}</label><select name="category" value={formData.category} onChange={handleInputChange} className={`w-full p-2.5 rounded-xl text-sm border focus:outline-none focus:border-cyan-500 ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-slate-50 border-slate-200'}`}>{categories.map(cat => <option key={cat} value={cat}>{cat}</option>)}</select></div>
-                <div><label className="block text-xs font-bold mb-1 opacity-70">{t.owner}</label><input required type="text" name="owner" value={formData.owner} onChange={handleInputChange} className={`w-full p-2.5 rounded-xl text-sm border focus:outline-none focus:border-cyan-500 ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-slate-50 border-slate-200'}`} /></div>
-              </div>
               <div>
                 <label className="block text-xs font-bold mb-1 opacity-70">{t.availableData}</label>
                 <div className="grid grid-cols-2 gap-2">
@@ -956,7 +1164,20 @@ export default function App() {
                   onError={(e) => { e.target.onerror = null; e.target.src = "https://images.unsplash.com/photo-1518837695005-2083093ee35b?w=400&q=80"; }} />
               </div>
               <div className={`grid grid-cols-3 border-b pb-2 ${isDark ? 'border-slate-800' : 'border-slate-100'}`}><span className="opacity-70">Nama Data</span><span className="col-span-2 font-bold">{modalData.name}</span></div>
-              <div className={`grid grid-cols-3 border-b pb-2 ${isDark ? 'border-slate-800' : 'border-slate-100'}`}><span className="opacity-70">Kategori</span><span className="col-span-2"><span className="bg-blue-600 text-white px-2.5 py-0.5 rounded-md text-xs font-bold">{modalData.category}</span></span></div>
+              {modalData.year && (
+                <div className={`grid grid-cols-3 border-b pb-2 ${isDark ? 'border-slate-800' : 'border-slate-100'}`}>
+                  <span className="opacity-70">Tahun Data</span>
+                  <span className="col-span-2 font-semibold flex items-center gap-1.5"><Calendar size={13} className="text-blue-500" /> {modalData.year}</span>
+                </div>
+              )}
+              <div className={`grid grid-cols-3 border-b pb-2 ${isDark ? 'border-slate-800' : 'border-slate-100'}`}>
+                <span className="opacity-70">Kategori</span>
+                <span className="col-span-2 flex flex-wrap gap-1.5">
+                  {getStationCategories(modalData).map(cat => (
+                    <span key={cat} className="bg-blue-600 text-white px-2.5 py-0.5 rounded-md text-xs font-bold">{cat}</span>
+                  ))}
+                </span>
+              </div>
               <div className={`grid grid-cols-3 border-b pb-2 ${isDark ? 'border-slate-800' : 'border-slate-100'}`}>
                 <span className="opacity-70">Data Tersedia</span>
                 <span className="col-span-2">
@@ -969,7 +1190,14 @@ export default function App() {
                   ) : <span className="opacity-50 italic">-</span>}
                 </span>
               </div>
-              <div className={`grid grid-cols-3 border-b pb-2 ${isDark ? 'border-slate-800' : 'border-slate-100'}`}><span className="opacity-70">Koordinat</span><span className="col-span-2 font-mono text-xs">{modalData.lat}, {modalData.lng}</span></div>
+              <div className={`grid grid-cols-3 border-b pb-2 ${isDark ? 'border-slate-800' : 'border-slate-100'}`}>
+                <span className="opacity-70">Spasial</span>
+                <span className="col-span-2 font-mono text-xs">
+                  {modalData.geoJson && modalData.geoJson.trim() !== '' 
+                    ? `Poligon (GeoJSON)${modalData.lat != null ? ` • Pusat: ${modalData.lat}, ${modalData.lng}` : ''}`
+                    : `${modalData.lat}, ${modalData.lng}`}
+                </span>
+              </div>
               <div className={`grid grid-cols-3 border-b pb-2 ${isDark ? 'border-slate-800' : 'border-slate-100'}`}><span className="opacity-70">Pengelola</span><span className="col-span-2">{modalData.owner}</span></div>
               <div className="grid grid-cols-3"><span className="opacity-70">Deskripsi</span><span className="col-span-2 leading-relaxed">{modalData.description}</span></div>
               
