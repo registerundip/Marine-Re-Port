@@ -180,21 +180,21 @@ export default function App() {
   const [isLoginModalOpen, setIsLoginModalOpen] = useState(false);
   const [loginForm, setLoginForm] = useState({ username: '', password: '' });
 
-  // FORM TAMBAH DATA (ADMIN): Mode spasial opsional 'point' atau 'geojson' + multiple categories + year
+  // FORM TAMBAH DATA (ADMIN): Tahun & Kategori dikosongkan secara default
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [spatialInputType, setSpatialInputType] = useState('point'); // 'point' | 'geojson'
   const [formData, setFormData] = useState({
-    name: '', year: String(new Date().getFullYear()), lat: '', lng: '', categories: ['Ocean Current'], owner: '', description: '', method: 'Sensor Lapangan', status: 'Aktif', imageUrl: '', availableDataTypes: [], geoJson: ''
+    name: '', year: '', lat: '', lng: '', categories: [], owner: '', description: '', method: 'Sensor Lapangan', status: 'Aktif', imageUrl: '', availableDataTypes: [], geoJson: ''
   });
 
-  // FORM PERMINTAAN DATA (USER): Dilengkapi Tahun Data
+  // FORM PERMINTAAN DATA (USER)
   const [isRequestModalOpen, setIsRequestModalOpen] = useState(false);
   const [requestMapData, setRequestMapData] = useState(null);
   const [requestForm, setRequestForm] = useState({
     name: '', inst: '', email: '', year: '', purpose: '', selectedData: '', requestedTypes: []
   });
 
-  // FORM UPLOAD DATA (USER): Dilengkapi Tahun Data + Multiple Categories
+  // FORM UPLOAD DATA (USER): Tahun & Kategori dikosongkan secara default
   const [isUploadModalOpen, setIsUploadModalOpen] = useState(false);
   const [uploadForm, setUploadForm] = useState({
     name: '', inst: '', email: '', title: '', year: '', categories: [], types: [], link: '', description: ''
@@ -359,7 +359,6 @@ export default function App() {
       try {
         const parsed = JSON.parse(formData.geoJson);
         finalGeoJson = formData.geoJson.trim();
-        // Hitung titik tengah (centroid) otomatis untuk info koordinat di metadata
         const bounds = L.geoJSON(parsed).getBounds();
         if (bounds.isValid()) {
           const center = bounds.getCenter();
@@ -379,7 +378,7 @@ export default function App() {
       year: formData.year,
       lat: finalLat, 
       lng: finalLng, 
-      category: formData.categories[0], // fallback kompatibilitas
+      category: formData.categories[0],
       categories: formData.categories,
       owner: formData.owner,
       description: formData.description,
@@ -457,12 +456,12 @@ export default function App() {
   };
 
   const handleSendUploadWhatsApp = (e) => {
-    if (uploadForm.categories.length === 0) {
-  alert('Pilih minimal satu kategori pemetaan!');
-  return;
-  }
     e.preventDefault();
-    const catList = uploadForm.categories.length > 0 ? uploadForm.categories.join(', ') : '-';
+    if (uploadForm.categories.length === 0) {
+      alert('Pilih minimal satu kategori pemetaan!');
+      return;
+    }
+    const catList = uploadForm.categories.join(', ');
     const text = encodeURIComponent(`Halo Admin Register Undip, saya ingin mengajukan publikasi/upload data ke Register Geoportal:\n\n*Nama:* ${uploadForm.name}\n*Instansi:* ${uploadForm.inst}\n*Email:* ${uploadForm.email}\n*Judul Data:* ${uploadForm.title}\n*Tahun Data:* ${uploadForm.year || '-'}\n*Kategori:* ${catList}\n*Jenis Data:* ${uploadForm.types.length > 0 ? uploadForm.types.join(', ') : '-'}\n*Link File / GDrive:* ${uploadForm.link}\n*Deskripsi Singkat:* ${uploadForm.description}`);
     const waUrl = `https://wa.me/6283865131284?text=${text}`;
     const newWindow = window.open(waUrl, '_blank', 'noopener,noreferrer');
@@ -471,10 +470,10 @@ export default function App() {
   };
   const handleSendUploadEmail = () => {
     if (uploadForm.categories.length === 0) {
-  alert('Pilih minimal satu kategori pemetaan!');
-  return;
-  }
-    const catList = uploadForm.categories.length > 0 ? uploadForm.categories.join(', ') : '-';
+      alert('Pilih minimal satu kategori pemetaan!');
+      return;
+    }
+    const catList = uploadForm.categories.join(', ');
     window.location.href = `mailto:registerundip@gmail.com?subject=${encodeURIComponent(`[Pengajuan Upload Data] - ${uploadForm.title}`)}&body=${encodeURIComponent(`Yth. Tim Register Undip,\n\nSaya bermaksud mengajukan upload/publikasi data geospasial dengan rincian:\n\nNama: ${uploadForm.name}\nInstansi: ${uploadForm.inst}\nEmail: ${uploadForm.email}\nJudul Data: ${uploadForm.title}\nTahun Data: ${uploadForm.year || '-'}\nKategori: ${catList}\nJenis Data: ${uploadForm.types.length > 0 ? uploadForm.types.join(', ') : '-'}\nLink File / GDrive: ${uploadForm.link}\nDeskripsi Singkat: ${uploadForm.description}\n\nMohon direview dan dipublikasikan. Terima kasih.`)}`;
     setIsUploadModalOpen(false);
   };
@@ -939,7 +938,7 @@ export default function App() {
         )}
       </div>
 
-      {/* MODAL PERMINTAAN DATA (DENGAN TAHUN DATA) */}
+      {/* MODAL PERMINTAAN DATA */}
       {isRequestModalOpen && (
         <div className="fixed inset-0 bg-slate-950/80 backdrop-blur-md z-[4000] flex items-center justify-center p-4">
           <div className={`${theme.bgCard} rounded-3xl w-full max-w-lg shadow-2xl p-6 border ${isDark ? 'border-slate-800' : 'border-white'} max-h-[95vh] overflow-y-auto`}>
@@ -951,15 +950,15 @@ export default function App() {
             <form onSubmit={handleSendRequestWhatsApp} className="space-y-3.5 text-xs sm:text-sm">
               <div><label className="block font-bold mb-1 opacity-80">{t.reqName}</label><input required type="text" value={requestForm.name} onChange={(e) => setRequestForm({...requestForm, name: e.target.value})} className={`w-full p-2.5 rounded-xl border focus:outline-none focus:border-blue-500 ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-slate-50 border-slate-200'}`} placeholder="Nama Lengkap" /></div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div><label className="block font-bold mb-1 opacity-80">{t.reqInst}</label><input required type="text" value={requestForm.inst} onChange={(e) => setRequestForm({...requestForm, inst: e.target.value})} className={`w-full p-2.5 rounded-xl border focus:outline-none focus:border-blue-500 ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-slate-50 border-slate-200'}`} placeholder="Univ / Instansi" /></div>
-                <div><label className="block font-bold mb-1 opacity-80">{t.reqEmail}</label><input required type="email" value={requestForm.email} onChange={(e) => setRequestForm({...requestForm, email: e.target.value})} className={`w-full p-2.5 rounded-xl border focus:outline-none focus:border-blue-500 ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-slate-50 border-slate-200'}`} placeholder="email@domain.com" /></div>
+                <div className="flex flex-col justify-between"><label className="block font-bold mb-1 opacity-80">{t.reqInst}</label><input required type="text" value={requestForm.inst} onChange={(e) => setRequestForm({...requestForm, inst: e.target.value})} className={`w-full p-2.5 rounded-xl border focus:outline-none focus:border-blue-500 ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-slate-50 border-slate-200'}`} placeholder="Univ / Instansi" /></div>
+                <div className="flex flex-col justify-between"><label className="block font-bold mb-1 opacity-80">{t.reqEmail}</label><input required type="email" value={requestForm.email} onChange={(e) => setRequestForm({...requestForm, email: e.target.value})} className={`w-full p-2.5 rounded-xl border focus:outline-none focus:border-blue-500 ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-slate-50 border-slate-200'}`} placeholder="email@domain.com" /></div>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div className="sm:col-span-2 opacity-60 pointer-events-none">
+                <div className="sm:col-span-2 opacity-60 pointer-events-none flex flex-col justify-between">
                   <label className="block font-bold mb-1">{t.reqDataSelect}</label>
                   <input readOnly type="text" value={requestForm.selectedData} className={`w-full p-2.5 rounded-xl border ${isDark ? 'bg-slate-900 border-slate-800' : 'bg-slate-100 border-slate-200'}`} />
                 </div>
-                <div>
+                <div className="flex flex-col justify-between">
                   <label className="block font-bold mb-1 opacity-80">{t.reqYear}</label>
                   <input required type="text" value={requestForm.year} onChange={(e) => setRequestForm({...requestForm, year: e.target.value})} className={`w-full p-2.5 rounded-xl border focus:outline-none focus:border-blue-500 ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-slate-50 border-slate-200'}`} placeholder="Contoh: 2024" />
                 </div>
@@ -985,7 +984,7 @@ export default function App() {
         </div>
       )}
 
-      {/* MODAL PENGAJUAN UPLOAD DATA (USER - DENGAN TAHUN DATA & MULTIPLE CATEGORY) */}
+      {/* MODAL PENGAJUAN UPLOAD DATA (USER) */}
       {isUploadModalOpen && (
         <div className="fixed inset-0 bg-slate-950/80 backdrop-blur-md z-[4000] flex items-center justify-center p-4">
           <div className={`${theme.bgCard} rounded-3xl w-full max-w-lg shadow-2xl p-6 border ${isDark ? 'border-slate-800' : 'border-white'} max-h-[95vh] overflow-y-auto`}>
@@ -996,17 +995,17 @@ export default function App() {
             <form onSubmit={handleSendUploadWhatsApp} className="space-y-3.5 text-xs sm:text-sm">
               <div><label className="block font-bold mb-1 opacity-80">{t.reqName}</label><input required type="text" value={uploadForm.name} onChange={(e) => setUploadForm({...uploadForm, name: e.target.value})} className={`w-full p-2.5 rounded-xl border focus:outline-none focus:border-emerald-500 ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-slate-50 border-slate-200'}`} placeholder="Nama Anda" /></div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div><label className="block font-bold mb-1 opacity-80">{t.reqInst}</label><input required type="text" value={uploadForm.inst} onChange={(e) => setUploadForm({...uploadForm, inst: e.target.value})} className={`w-full p-2.5 rounded-xl border focus:outline-none focus:border-emerald-500 ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-slate-50 border-slate-200'}`} placeholder="Instansi / Univ" /></div>
-                <div><label className="block font-bold mb-1 opacity-80">{t.reqEmail}</label><input required type="email" value={uploadForm.email} onChange={(e) => setUploadForm({...uploadForm, email: e.target.value})} className={`w-full p-2.5 rounded-xl border focus:outline-none focus:border-emerald-500 ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-slate-50 border-slate-200'}`} placeholder="email@domain.com" /></div>
+                <div className="flex flex-col justify-between"><label className="block font-bold mb-1 opacity-80">{t.reqInst}</label><input required type="text" value={uploadForm.inst} onChange={(e) => setUploadForm({...uploadForm, inst: e.target.value})} className={`w-full p-2.5 rounded-xl border focus:outline-none focus:border-emerald-500 ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-slate-50 border-slate-200'}`} placeholder="Instansi / Univ" /></div>
+                <div className="flex flex-col justify-between"><label className="block font-bold mb-1 opacity-80">{t.reqEmail}</label><input required type="email" value={uploadForm.email} onChange={(e) => setUploadForm({...uploadForm, email: e.target.value})} className={`w-full p-2.5 rounded-xl border focus:outline-none focus:border-emerald-500 ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-slate-50 border-slate-200'}`} placeholder="email@domain.com" /></div>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div className="sm:col-span-2">
+                <div className="sm:col-span-2 flex flex-col justify-between">
                   <label className="block font-bold mb-1 opacity-80">{t.uploadDataName}</label>
                   <input required type="text" value={uploadForm.title} onChange={(e) => setUploadForm({...uploadForm, title: e.target.value})} className={`w-full p-2.5 rounded-xl border focus:outline-none focus:border-emerald-500 ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-slate-50 border-slate-200'}`} placeholder="Judul Peta / Data" />
                 </div>
-                <div>
+                <div className="flex flex-col justify-between">
                   <label className="block font-bold mb-1 opacity-80">{t.yearLabel}</label>
-                  <input required type="text" value={uploadForm.year} onChange={(e) => setUploadForm({...uploadForm, year: e.target.value})} className={`w-full p-2.5 rounded-xl border focus:outline-none focus:border-emerald-500 ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-slate-50 border-slate-200'}`} placeholder="2026" />
+                  <input required type="text" value={uploadForm.year} onChange={(e) => setUploadForm({...uploadForm, year: e.target.value})} className={`w-full p-2.5 rounded-xl border focus:outline-none focus:border-emerald-500 ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-slate-50 border-slate-200'}`} placeholder="Tahun" />
                 </div>
               </div>
 
@@ -1062,20 +1061,20 @@ export default function App() {
         </div>
       )}
 
-      {/* MODAL TAMBAH DATA PETA (ADMIN - OPSIONAL POINT / GEOJSON + MULTIPLE CATEGORY + TAHUN) */}
+      {/* MODAL TAMBAH DATA PETA (ADMIN) */}
       {isAddModalOpen && (
         <div className="fixed inset-0 bg-slate-950/80 backdrop-blur-md z-[3000] flex items-center justify-center p-3 sm:p-4">
           <div className={`${theme.bgCard} rounded-3xl w-full max-w-lg shadow-2xl p-6 max-h-[90vh] overflow-y-auto border ${isDark ? 'border-slate-800' : 'border-white'}`}>
             <div className={`flex justify-between items-center mb-4 border-b pb-3 ${isDark ? 'border-slate-800' : 'border-slate-200'}`}><h2 className="font-bold text-lg flex items-center gap-2"><Plus size={22} className="text-cyan-500"/> {t.modalAddTitle}</h2><button onClick={() => setIsAddModalOpen(false)} className="p-1 rounded-full hover:bg-red-500 hover:text-white transition"><X size={18} /></button></div>
             <form onSubmit={handleAddStation} className="space-y-3.5">
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div className="sm:col-span-2">
+                <div className="sm:col-span-2 flex flex-col justify-between">
                   <label className="block text-xs font-bold mb-1 opacity-70">{t.nameLabel}</label>
                   <input required type="text" name="name" value={formData.name} onChange={handleInputChange} className={`w-full p-2.5 rounded-xl text-sm border focus:outline-none focus:border-cyan-500 ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-slate-50 border-slate-200'}`} />
                 </div>
-                <div>
+                <div className="flex flex-col justify-between">
                   <label className="block text-xs font-bold mb-1 opacity-70">{t.yearLabel}</label>
-                  <input required type="text" name="year" value={formData.year} onChange={handleInputChange} placeholder="2026" className={`w-full p-2.5 rounded-xl text-sm border focus:outline-none focus:border-cyan-500 ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-slate-50 border-slate-200'}`} />
+                  <input required type="text" name="year" value={formData.year} onChange={handleInputChange} placeholder="Tahun" className={`w-full p-2.5 rounded-xl text-sm border focus:outline-none focus:border-cyan-500 ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-slate-50 border-slate-200'}`} />
                 </div>
               </div>
 
