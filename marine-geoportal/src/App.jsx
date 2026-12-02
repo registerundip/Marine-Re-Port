@@ -197,7 +197,7 @@ export default function App() {
   // FORM UPLOAD DATA (USER): Dilengkapi Tahun Data + Multiple Categories
   const [isUploadModalOpen, setIsUploadModalOpen] = useState(false);
   const [uploadForm, setUploadForm] = useState({
-    name: '', inst: '', email: '', title: '', year: String(new Date().getFullYear()), categories: ['Ocean Current'], types: [], link: '', description: ''
+    name: '', inst: '', email: '', title: '', year: '', categories: [], types: [], link: '', description: ''
   });
 
   const fetchStationsFromServer = async () => {
@@ -404,7 +404,7 @@ export default function App() {
       alert(t.saveSuccess);
       setIsAddModalOpen(false);
       setSpatialInputType('point');
-      setFormData({ name: '', year: String(new Date().getFullYear()), lat: '', lng: '', categories: ['Ocean Current'], owner: '', description: '', method: 'Sensor Lapangan', status: 'Aktif', imageUrl: '', availableDataTypes: [], geoJson: '' });
+      setFormData({ name: '', year: '', lat: '', lng: '', categories: [], owner: '', description: '', method: 'Sensor Lapangan', status: 'Aktif', imageUrl: '', availableDataTypes: [], geoJson: '' });
       setActiveTab('stations');
     } catch (err) { 
       alert(`Gagal menyimpan ke server database!\nDetail: ${err.message}`);
@@ -457,6 +457,10 @@ export default function App() {
   };
 
   const handleSendUploadWhatsApp = (e) => {
+    if (uploadForm.categories.length === 0) {
+  alert('Pilih minimal satu kategori pemetaan!');
+  return;
+  }
     e.preventDefault();
     const catList = uploadForm.categories.length > 0 ? uploadForm.categories.join(', ') : '-';
     const text = encodeURIComponent(`Halo Admin Register Undip, saya ingin mengajukan publikasi/upload data ke Register Geoportal:\n\n*Nama:* ${uploadForm.name}\n*Instansi:* ${uploadForm.inst}\n*Email:* ${uploadForm.email}\n*Judul Data:* ${uploadForm.title}\n*Tahun Data:* ${uploadForm.year || '-'}\n*Kategori:* ${catList}\n*Jenis Data:* ${uploadForm.types.length > 0 ? uploadForm.types.join(', ') : '-'}\n*Link File / GDrive:* ${uploadForm.link}\n*Deskripsi Singkat:* ${uploadForm.description}`);
@@ -466,6 +470,10 @@ export default function App() {
     setIsUploadModalOpen(false);
   };
   const handleSendUploadEmail = () => {
+    if (uploadForm.categories.length === 0) {
+  alert('Pilih minimal satu kategori pemetaan!');
+  return;
+  }
     const catList = uploadForm.categories.length > 0 ? uploadForm.categories.join(', ') : '-';
     window.location.href = `mailto:registerundip@gmail.com?subject=${encodeURIComponent(`[Pengajuan Upload Data] - ${uploadForm.title}`)}&body=${encodeURIComponent(`Yth. Tim Register Undip,\n\nSaya bermaksud mengajukan upload/publikasi data geospasial dengan rincian:\n\nNama: ${uploadForm.name}\nInstansi: ${uploadForm.inst}\nEmail: ${uploadForm.email}\nJudul Data: ${uploadForm.title}\nTahun Data: ${uploadForm.year || '-'}\nKategori: ${catList}\nJenis Data: ${uploadForm.types.length > 0 ? uploadForm.types.join(', ') : '-'}\nLink File / GDrive: ${uploadForm.link}\nDeskripsi Singkat: ${uploadForm.description}\n\nMohon direview dan dipublikasikan. Terima kasih.`)}`;
     setIsUploadModalOpen(false);
