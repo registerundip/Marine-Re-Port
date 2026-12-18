@@ -105,7 +105,7 @@ const dict = {
     reqYear: "Tahun Data yang Diminta",
     reqPurpose: "Tujuan Penggunaan Data", reqDataSelect: "Judul Data Peta yang Diminta",
     sendReqWhatsapp: "Kirim via WhatsApp", sendReqEmail: "Kirim via Email",
-    uploadDataBtn: "Upload Data", uploadModalTitle: "Form Pengajuan Upload Data",
+    uploadDataBtn: "Form Pengajuan Upload Data", uploadModalTitle: "Form Pengajuan Upload Data",
     uploadDataName: "Judul Data yang Diupload", uploadLink: "Link File / GDrive Data Anda",
     uploadDesc: "Deskripsi Singkat / Abstrak"
   },
@@ -137,7 +137,7 @@ const dict = {
     reqYear: "Requested Data Year",
     reqPurpose: "Purpose of Data Request", reqDataSelect: "Requested Map Dataset Title",
     sendReqWhatsapp: "Send via WhatsApp", sendReqEmail: "Send via Email",
-    uploadDataBtn: "Upload Data", uploadModalTitle: "Data Upload Request Form",
+    uploadDataBtn: "Upload Data Request Form", uploadModalTitle: "Data Upload Request Form",
     uploadDataName: "Uploaded Data Title", uploadLink: "Your File / GDrive Link",
     uploadDesc: "Short Description / Abstract"
   }
