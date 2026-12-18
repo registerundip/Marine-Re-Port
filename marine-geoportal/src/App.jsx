@@ -462,6 +462,22 @@ export default function App() {
   };
 
 
+    const handleSendRequestWhatsApp = (e) => {
+    e.preventDefault();
+    const text = encodeURIComponent(`Halo Admin Register Undip, saya ingin mengajukan permintaan akses data geospasial kelautan:\n\n*Nama:* ${requestForm.name}\n*Instansi:* ${requestForm.inst}\n*Email:* ${requestForm.email}\n*Data Peta:* ${requestForm.selectedData}\n*Tahun Data:* ${requestForm.year || '-'}\n*Jenis Data:* ${requestForm.requestedTypes.length > 0 ? requestForm.requestedTypes.join(', ') : '-'}\n*Tujuan Penggunaan:* ${requestForm.purpose}`);
+    const waUrl = `https://wa.me/6283865131284?text=${text}`;
+    window.open(waUrl, '_blank', 'noopener,noreferrer');
+    setIsRequestModalOpen(false);
+  };
+
+  const handleSendRequestEmail = () => {
+    const subject = encodeURIComponent(`[Permintaan Akses Data] - ${requestForm.selectedData}`);
+    const body = encodeURIComponent(`Yth. Tim Register Undip,\n\nSaya bermaksud mengajukan permintaan akses data geospasial dengan rincian:\n\nNama: ${requestForm.name}\nInstansi: ${requestForm.inst}\nEmail: ${requestForm.email}\nData Peta: ${requestForm.selectedData}\nTahun Data: ${requestForm.year || '-'}\nJenis Data: ${requestForm.requestedTypes.length > 0 ? requestForm.requestedTypes.join(', ') : '-'}\nTujuan Penggunaan: ${requestForm.purpose}\n\nTerima kasih.`);
+    const gmailUrl = `https://mail.google.com/mail/?view=cm&fs=1&to=registerundip@gmail.com&su=${subject}&body=${body}`;
+    window.open(gmailUrl, '_blank', 'noopener,noreferrer');
+    setIsRequestModalOpen(false);
+  };
+
   const handleSendUploadWhatsApp = (e) => {
     e.preventDefault();
     if (uploadForm.categories.length === 0) {
@@ -471,25 +487,23 @@ export default function App() {
     const catList = uploadForm.categories.join(', ');
     const text = encodeURIComponent(`Halo Admin Register Undip, saya ingin mengajukan publikasi/upload data ke Register Geoportal:\n\n*Nama:* ${uploadForm.name}\n*Instansi:* ${uploadForm.inst}\n*Email:* ${uploadForm.email}\n*Judul Data:* ${uploadForm.title}\n*Tahun Data:* ${uploadForm.year || '-'}\n*Kategori:* ${catList}\n*Jenis Data:* ${uploadForm.types.length > 0 ? uploadForm.types.join(', ') : '-'}\n*Link File / GDrive:* ${uploadForm.link}\n*Deskripsi Singkat:* ${uploadForm.description}`);
     const waUrl = `https://wa.me/6283865131284?text=${text}`;
-    const newWindow = window.open(waUrl, '_blank', 'noopener,noreferrer');
-    if (!newWindow || newWindow.closed || typeof newWindow.closed === 'undefined') window.location.href = waUrl;
+    window.open(waUrl, '_blank', 'noopener,noreferrer');
     setIsUploadModalOpen(false);
   };
-    const handleSendUploadEmail = () => {
+
+  const handleSendUploadEmail = () => {
     if (uploadForm.categories.length === 0) {
       alert('Pilih minimal satu kategori pemetaan!');
       return;
     }
     const catList = uploadForm.categories.join(', ');
     const subject = encodeURIComponent(`[Pengajuan Upload Data] - ${uploadForm.title}`);
-    const body = encodeURIComponent(
-      `Yth. Tim Register Undip,\n\nSaya bermaksud mengajukan upload/publikasi data geospasial dengan rincian:\n\nNama: ${uploadForm.name}\nInstansi: ${uploadForm.inst}\nEmail: ${uploadForm.email}\nJudul Data: ${uploadForm.title}\nTahun Data: ${uploadForm.year || '-'}\nKategori: ${catList}\nJenis Data: ${uploadForm.types.length > 0 ? uploadForm.types.join(', ') : '-'}\nLink File / GDrive: ${uploadForm.link}\nDeskripsi Singkat: ${uploadForm.description}\n\nMohon direview dan dipublikasikan. Terima kasih.`
-    );
+    const body = encodeURIComponent(`Yth. Tim Register Undip,\n\nSaya bermaksud mengajukan upload/publikasi data geospasial dengan rincian:\n\nNama: ${uploadForm.name}\nInstansi: ${uploadForm.inst}\nEmail: ${uploadForm.email}\nJudul Data: ${uploadForm.title}\nTahun Data: ${uploadForm.year || '-'}\nKategori: ${catList}\nJenis Data: ${uploadForm.types.length > 0 ? uploadForm.types.join(', ') : '-'}\nLink File / GDrive: ${uploadForm.link}\nDeskripsi Singkat: ${uploadForm.description}\n\nMohon direview dan dipublikasikan. Terima kasih.`);
     const gmailUrl = `https://mail.google.com/mail/?view=cm&fs=1&to=registerundip@gmail.com&su=${subject}&body=${body}`;
-    const newWindow = window.open(gmailUrl, '_blank', 'noopener,noreferrer');
-    if (!newWindow || newWindow.closed || typeof newWindow.closed === 'undefined') window.location.href = gmailUrl;
+    window.open(gmailUrl, '_blank', 'noopener,noreferrer');
     setIsUploadModalOpen(false);
   };
+
 
   const theme = {
     bgApp: isDark ? 'bg-slate-950' : 'bg-slate-50',
