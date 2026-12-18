@@ -442,26 +442,6 @@ export default function App() {
     setModalData(null); 
   };
 
-  const handleSendRequestWhatsApp = (e) => {
-    e.preventDefault();
-    const text = encodeURIComponent(`Halo Admin Register Undip, saya ingin mengajukan permintaan akses data geospasial kelautan:\n\n*Nama:* ${requestForm.name}\n*Instansi:* ${requestForm.inst}\n*Email:* ${requestForm.email}\n*Data Peta:* ${requestForm.selectedData}\n*Tahun Data:* ${requestForm.year || '-'}\n*Jenis Data:* ${requestForm.requestedTypes.length > 0 ? requestForm.requestedTypes.join(', ') : '-'}\n*Tujuan Penggunaan:* ${requestForm.purpose}`);
-    const waUrl = `https://wa.me/6283865131284?text=${text}`;
-    const newWindow = window.open(waUrl, '_blank', 'noopener,noreferrer');
-    if (!newWindow || newWindow.closed || typeof newWindow.closed === 'undefined') window.location.href = waUrl;
-    setIsRequestModalOpen(false);
-  };
-    const handleSendRequestEmail = () => {
-    const subject = encodeURIComponent(`[Permintaan Akses Data] - ${requestForm.selectedData}`);
-    const body = encodeURIComponent(
-      `Yth. Tim Register Undip,\n\nSaya bermaksud mengajukan permintaan akses data geospasial dengan rincian:\n\nNama: ${requestForm.name}\nInstansi: ${requestForm.inst}\nEmail: ${requestForm.email}\nData Peta: ${requestForm.selectedData}\nTahun Data: ${requestForm.year || '-'}\nJenis Data: ${requestForm.requestedTypes.length > 0 ? requestForm.requestedTypes.join(', ') : '-'}\nTujuan Penggunaan: ${requestForm.purpose}\n\nTerima kasih.`
-    );
-    const gmailUrl = `https://mail.google.com/mail/?view=cm&fs=1&to=registerundip@gmail.com&su=${subject}&body=${body}`;
-    const newWindow = window.open(gmailUrl, '_blank', 'noopener,noreferrer');
-    if (!newWindow || newWindow.closed || typeof newWindow.closed === 'undefined') window.location.href = gmailUrl;
-    setIsRequestModalOpen(false);
-  };
-
-
     const handleSendRequestWhatsApp = (e) => {
     e.preventDefault();
     const text = encodeURIComponent(`Halo Admin Register Undip, saya ingin mengajukan permintaan akses data geospasial kelautan:\n\n*Nama:* ${requestForm.name}\n*Instansi:* ${requestForm.inst}\n*Email:* ${requestForm.email}\n*Data Peta:* ${requestForm.selectedData}\n*Tahun Data:* ${requestForm.year || '-'}\n*Jenis Data:* ${requestForm.requestedTypes.length > 0 ? requestForm.requestedTypes.join(', ') : '-'}\n*Tujuan Penggunaan:* ${requestForm.purpose}`);
@@ -503,7 +483,6 @@ export default function App() {
     window.open(gmailUrl, '_blank', 'noopener,noreferrer');
     setIsUploadModalOpen(false);
   };
-
 
   const theme = {
     bgApp: isDark ? 'bg-slate-950' : 'bg-slate-50',
